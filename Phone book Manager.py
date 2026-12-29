@@ -1,35 +1,54 @@
+import json
+import os
 from rapidfuzz import fuzz, process
 import string
+
+DATA_FILE = "contacts.json"
+
+
 class Phone_book_Manager:
     def __init__(self):
-        self.contacts = {}
-        
-    def normalize(self,name):
-        translator = str.maketrans(string.punctuation,' '*len(string.punctuation))
+        self.contacts = self.load_contacts()
+
+    def load_contacts(self):
+        if not os.path.exists(DATA_FILE):
+            return {}
+        try:
+            with open(DATA_FILE, "r", encoding="utf-8") as file:
+                return json.load(file)
+        except (json.JSONDecodeError, OSError):
+            return {}
+
+    def save_contacts(self):
+        with open(DATA_FILE, "w", encoding="utf-8") as file:
+            json.dump(self.contacts, file, indent=4)
+
+    def normalize(self, name):
+        translator = str.maketrans(string.punctuation, ' ' * len(string.punctuation))
         return ' '.join(name.translate(translator).split()).lower()
-        
-                
+
     def Add_Contacts(self):
         name = input("Enter name: ")
         while True:
             number = input("Enter number: ")
-            if len(number)==10 and number.isdigit():
+            if len(number) == 10 and number.isdigit():
                 break
             else:
                 print("Enter valid 10-digit number")
-                
+
         normalize_name = self.normalize(name)
         normalize_items = [(self.normalize(key), value) for key, value in self.contacts.items()]
-        if (normalize_name,number) in normalize_items:
+        if (normalize_name, number) in normalize_items:
             print("The contact already existed")
             return False
         else:
-            self.contacts[name]=number
+            self.contacts[name] = number
+            self.save_contacts()
             print("The contact added succesfully")
             return True
-            
-    def Search_Contacts(self,name=None,number=None):
-        if not name and not number :
+
+    def Search_Contacts(self, name=None, number=None):
+        if not name and not number:
             print("Please provide either name or number to search contact")
             return False
         if name:
@@ -37,23 +56,23 @@ class Phone_book_Manager:
                 print("From exact match:")
                 print(f"{name} - {self.contacts[name]}")
                 return
-                
+
             normalize_name = self.normalize(name)
-            normalize_key = {self.normalize(key): (key) for key,values in self.contacts.items()}
+            normalize_key = {self.normalize(key): (key) for key, values in self.contacts.items()}
             # normalizing exact match
             if normalize_name in normalize_key:
                 print("From normalizing match:")
-                print(f"{normalize_key[normalize_name]} - {self.contacts[normalize_key[normalize_name]]}")  
+                print(f"{normalize_key[normalize_name]} - {self.contacts[normalize_key[normalize_name]]}")
                 return
-            
-            for normalize,original in normalize_key.items():
+
+            for normalize, original in normalize_key.items():
                 if normalize_name in normalize.split():
                     print("From word splitting:")
                     print(f"{original} - {self.contacts[original]}")
                     return
-                
-            score = process.extract(normalize_name,normalize_key.keys(),limit=5)
-            if score and len(score)>=2 and  score[0][1]>=65 and score[1][1]>=65:
+
+            score = process.extract(normalize_name, normalize_key.keys(), limit=5)
+            if score and len(score) >= 2 and score[0][1] >= 65 and score[1][1] >= 65:
                 first_match = score[0][0]
                 second_match = score[1][0]
                 print(f"Multiple matches found - {score[:2]}")
@@ -68,30 +87,29 @@ class Phone_book_Manager:
                     return True
                 elif normalize_choice == "others":
                     print("Other names:")
-                    for i,s in enumerate(score[2:]):
+                    for i, s in enumerate(score[2:]):
                         print(f"{i+1}: {s}")
                 else:
                     print("Please try with correct name")
                     return False
-            elif score and score[0][1]>=65:
+            elif score and score[0][1] >= 65:
                 best_match = score[0][0]
                 print(f"{normalize_key[best_match]} - {self.contacts[normalize_key[best_match]]}")
-                return True           
+                return True
             else:
                 print(f"{name} Contact not found, try using correct name")
                 return False
-                
-            
-        if number :
+
+        if number:
             number_key = {}
-            for name,nums in self.contacts.items():
+            for name, nums in self.contacts.items():
                 if nums in number_key.keys():
                     number_key[nums].append(name)
                 else:
-                    number_key[nums]=[name]
-                    
+                    number_key[nums] = [name]
+
             if number in number_key.keys():
-                if len(number_key[number]) > 1 :
+                if len(number_key[number]) > 1:
                     print(f"Multiple matches found : {number} - {number_key[number]}")
                     user_choice = input("Enter exact name or, 'no' for cancel: ")
                     if user_choice in number_key[number]:
@@ -104,43 +122,46 @@ class Phone_book_Manager:
                     print(f"{number_key[number][0]} - {number}")
             else:
                 print("No number to search")
-        
-                
-    def Delete_Contacts(self, name=None,number=None):
+
+    def Delete_Contacts(self, name=None, number=None):
         if not name and not number:
             print("Please provide either name or number to delete contacts")
         if name:
             normalize_name = self.normalize(name)
-            normalize_key = {self.normalize(key):key for key,values in self.contacts.items()}
-            if normalize_name in normalize_key :
+            normalize_key = {self.normalize(key): key for key, values in self.contacts.items()}
+            if normalize_name in normalize_key:
                 del self.contacts[normalize_key[normalize_name]]
+                self.save_contacts()
                 print("The contact deleted succesfully using normalize exact match")
                 return True
-        
+
             else:
-                score = process.extract(normalize_name,normalize_key.keys(),limit=5)
-                if score and len(score)>=2 and score[0][1]>=65 and score[1][1]>=65:
+                score = process.extract(normalize_name, normalize_key.keys(), limit=5)
+                if score and len(score) >= 2 and score[0][1] >= 65 and score[1][1] >= 65:
                     print(f"multiple matches found: {score[0][0]} and {score[1][0]}")
                     print("Type which name want to delete:")
                     choice = input(f"Enter {score[0][0]} or {score[1][0]} :")
                     normalize_choice = self.normalize(choice)
                     if normalize_choice == score[0][0]:
                         del self.contacts[normalize_key[score[0][0]]]
+                        self.save_contacts()
                         print("contact deleted succesfully using process.extract with multiple matches")
                         return True
                     elif normalize_choice == score[1][0]:
                         del self.contacts[normalize_key[score[1][0]]]
+                        self.save_contacts()
                         print("contact deleted succesfully using process.extract with multiple matches")
                         return True
                     else:
                         print("Enter correct contact to delete:")
                         return False
-                elif score and score[0][1]>=65:
+                elif score and score[0][1] >= 65:
                     print(f"Contact to be deleted {normalize_key[score[0][0]]}")
                     choice = input("Enter yes for delete no for cancel :")
                     normalize_choice = self.normalize(choice)
                     if normalize_choice == "yes":
                         del self.contacts[normalize_key[score[0][0]]]
+                        self.save_contacts()
                         print("contact deleted using process.extract with exact match")
                         return True
                     elif normalize_choice == "no":
@@ -150,14 +171,15 @@ class Phone_book_Manager:
                     print(f"The contact {name} not matched to delete")
                     return False
         if number:
-            for key,value in list(self.contacts.items()):
+            for key, value in list(self.contacts.items()):
                 if number == value:
                     del self.contacts[key]
+                    self.save_contacts()
                     print("The contact deleted with number succesfully")
                     return True
             print("contact not found to delete")
             return False
-        
+
     def Merge_Contacts(self):
         number_counts = {}
         for name, number in self.contacts.items():
@@ -166,20 +188,20 @@ class Phone_book_Manager:
             else:
                 number_counts[number] = [name]
         duplicates = {num: names for num, names in number_counts.items() if len(names) > 1}
-        
+
         if duplicates:
-            print("Duplicate numbers found:",duplicates)
+            print("Duplicate numbers found:", duplicates)
             print("If you want to merge type(yes/no)")
             choice = input("Enter (yes/no):")
             if choice.lower() == "yes":
-                for number,names in duplicates.items():
-                    for i,name in enumerate(names):
+                for number, names in duplicates.items():
+                    for i, name in enumerate(names):
                         print(f"{i+1}. {name} - {number}")
                 keep = {}
-                for number,names in duplicates.items():
+                for number, names in duplicates.items():
                     while True:
                         try:
-                            index = int(input(f"Enter index number which contacts want to keep {number} in-"))-1
+                            index = int(input(f"Enter index number which contacts want to keep {number} in-")) - 1
                             if index < 0 or index >= len(names):
                                 print("Please enter correct index")
                             else:
@@ -190,6 +212,7 @@ class Phone_book_Manager:
                 for name in names:
                     if name != keep[number]:
                         del self.contacts[name]
+                self.save_contacts()
                 print("Duplicate Contacts merged successfully")
             else:
                 print("Contacts not merged")
@@ -197,13 +220,13 @@ class Phone_book_Manager:
             print("No duplicates")
         print()
         print(self.contacts)
-    
-    def Update_Contacts(self,name=None,number=None):
-        if not name and not number :
+
+    def Update_Contacts(self, name=None, number=None):
+        if not name and not number:
             print("Please provide either name or number to update contact")
         if name:
             normalize_name = self.normalize(name)
-            normalize_key = {self.normalize(key) : key for key,values in self.contacts.items()}
+            normalize_key = {self.normalize(key): key for key, values in self.contacts.items()}
             if normalize_name in normalize_key.keys():
                 print(f"Updating contact list with {name}")
                 print("Want to update either name or number")
@@ -211,7 +234,7 @@ class Phone_book_Manager:
                 if choice.lower() == "name":
                     new_name = input("Enter New name:")
                     normalize_new_name = self.normalize(new_name)
-                    if not normalize_new_name.replace(' ','').isalpha():
+                    if not normalize_new_name.replace(' ', '').isalpha():
                         print("Invalid input, please type letters")
                         return False
                     elif normalize_new_name in normalize_key.keys():
@@ -220,14 +243,16 @@ class Phone_book_Manager:
                     else:
                         value = self.contacts[normalize_key[normalize_name]]
                         del self.contacts[normalize_key[normalize_name]]
-                        self.contacts[new_name]=value
+                        self.contacts[new_name] = value
+                        self.save_contacts()
                         print("After updating name")
                         print(self.contacts)
                         return True
                 elif choice.lower() == "number":
                     new_number = input("Enter New number:")
-                    
-                    self.contacts[normalize_key[normalize_name]]=new_number
+
+                    self.contacts[normalize_key[normalize_name]] = new_number
+                    self.save_contacts()
                     print("After updating number")
                     print(self.contacts)
                     return True
@@ -237,21 +262,19 @@ class Phone_book_Manager:
             else:
                 print(f"{name} name not matched to update")
                 return False
-        
+
         elif number:
             if number in self.contacts.values():
-                for key,value in self.contacts.items():
+                for key, value in self.contacts.items():
                     if number == value:
-                        #old_value = self.contacts[key]
-                        #del self.contacts[key]
                         print(f"Updating contact with {number}")
                         print("Want to update name or number:")
                         choice = input("Enter name or number to update:")
                         if choice.lower() == "name":
                             new_name = input("Enter New name :")
-                            normalize_key = {self.normalize(key) : key for key,values in self.contacts.items()}
+                            normalize_key = {self.normalize(key): key for key, values in self.contacts.items()}
                             normalize_new_name = self.normalize(new_name)
-                            if not normalize_new_name.replace(' ','').isalpha():
+                            if not normalize_new_name.replace(' ', '').isalpha():
                                 print("invalid input, please enter letters")
                                 return False
                             elif normalize_new_name in normalize_key:
@@ -260,13 +283,15 @@ class Phone_book_Manager:
                             else:
                                 old_value = self.contacts[key]
                                 del self.contacts[key]
-                                self.contacts[new_name]=old_value
+                                self.contacts[new_name] = old_value
+                                self.save_contacts()
                                 print("After updating contact name using number")
                                 print(self.contacts)
                                 return True
                         elif choice.lower() == "number":
                             new_number = input("Enter New number:")
-                            self.contacts[key]=new_number
+                            self.contacts[key] = new_number
+                            self.save_contacts()
                             print("After updating contact number using number")
                             print(self.contacts)
                             return True
@@ -276,12 +301,11 @@ class Phone_book_Manager:
             else:
                 print(f"The {number} not matched to update")
                 return False
-        
-    
+
     def Display_All(self):
         has_duplicates = False
-        for name,number in self.contacts.items():
-            if list(self.contacts.values()).count(number)>1:
+        for name, number in self.contacts.items():
+            if list(self.contacts.values()).count(number) > 1:
                 has_duplicates = True
                 break
         if has_duplicates:
@@ -289,7 +313,8 @@ class Phone_book_Manager:
             self.Merge_Contacts()
         else:
             print(self.contacts)
-            
+
+
 if __name__ == "__main__":
     phone_book = Phone_book_Manager()
 
