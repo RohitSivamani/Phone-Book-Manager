@@ -60,12 +60,9 @@ python "Phone book Manager.py"
 Follow the on-screen menu options (1–7) to add, search, update, delete, merge, or display contacts.
 
 Future Enhancements
-
-Add persistent local storage using JSON or SQLite so contacts are saved between sessions.
-
-Support international phone number formats and contact grouping (Family, Work, Friends).
-
-Export saved contacts to CSV or vCard (.vcf) format.
+- Migrate storage from JSON to SQLite for larger contact lists and faster querying.
+- Support international phone number formats and contact grouping (Family, Work, Friends).
+- Export saved contacts to CSV or vCard (.vcf) format.
 
 Author
 
